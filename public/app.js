@@ -183,6 +183,7 @@
   $('addMain').onclick = $('emptyAdd').onclick = () => setPage('import');
   $('accountBtn').onclick = () => { $('authModal').classList.remove('hidden'); $('authStatus').textContent = supabase ? (user ? `Signed in as ${user.email}` : 'Sign in or create an account to enable cloud sync.') : 'Cloud sync needs Supabase project settings. See the setup guide.'; };
   document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => setPage(b.dataset.page)));
+  $('brandHome')?.addEventListener('click', event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); setPage('recipes'); });
   document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => setPage('recipes')));
   $('detailBack').onclick = () => setPage('recipes');
   $('search').addEventListener('input', render);
