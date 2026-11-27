@@ -222,6 +222,23 @@ async function aiExtract($, url) {
   const result = JSON.parse(completion.choices[0]?.message?.content || '{}');
   return { ...result, ingredients: Array.isArray(result.ingredients) ? result.ingredients : [], instructions: Array.isArray(result.instructions) ? result.instructions : [], sourceUrl: url, extractionMethod: 'ai' };
 }
+async function managedRecipeFetch(input) {
+  if (!process.env.FIRECRAWL_API_KEY) return null;
+  const url = new URL(input);
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Invalid recipe URL.');
+  await assertPublicHost(url.hostname);
+  const response = await fetch('https://api.firecrawl.dev/v2/scrape', {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(35000),
+    headers: {Authorization: 'Bearer ' + process.env.FIRECRAWL_API_KEY, 'Content-Type': 'application/json'},
+    body: JSON.stringify({url: url.href, formats: ['rawHtml'], onlyMainContent: false, proxy: 'basic', timeout: 30000})
+  });
+  if (!response.ok) { console.warn('Managed recipe fetch status:', response.status); return null; }
+  const result = await response.json();
+  const data = result.data;
+  if (!result.success || !data?.rawHtml || (data.metadata?.statusCode && data.metadata.statusCode >= 400)) return null;
+  return {html: data.rawHtml, finalUrl: url.href, pdfText: ''};
+}
+
 app.post('/api/import', async (req, res) => {
   try {
     const rawUrl = String(req.body?.url || '').trim();
@@ -233,8 +250,13 @@ app.post('/api/import', async (req, res) => {
     try {
       ({ html, finalUrl } = await safeFetch(parsed.toString()));
     } catch (error) {
-      if (error.code !== 'SOURCE_BLOCKED' || error.sourceStatus !== 403) throw error;
-      const fallback = await browserPdfFallback(parsed.toString());
+      if (error.code !== 'SOURCE_BLOCKED' && !/HTTP (402|403)\b/.test(error.message)) throw error;
+      let fallback = null;
+      if (process.env.FIRECRAWL_API_KEY) {
+        try { fallback = await managedRecipeFetch(parsed.toString()); }
+        catch (e) { console.warn('Managed recipe fetch failed:', e.message); }
+      }
+      if (!fallback && error.sourceStatus === 403) fallback = await browserPdfFallback(parsed.toString());
       if (!fallback) throw error;
       ({ html, finalUrl, pdfText } = fallback);
     }
@@ -265,6 +287,6 @@ app.post('/api/import', async (req, res) => {
     res.status(status).json({ error: error.message || 'Could not import this recipe.', code: error.code || 'IMPORT_FAILED' });
   }
 });
-app.get('/api/health', (_req, res) => res.json({ ok: true, aiEnabled: Boolean(openai) }));
+app.get('/api/health', (_req, res) => res.json({ ok: true, aiEnabled: Boolean(openai), managedImportEnabled: Boolean(process.env.FIRECRAWL_API_KEY) }));
 app.get('*', (_req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
 app.listen(PORT, () => console.log(`Mama's Cookbook listening on port ${PORT}`));
