@@ -71,7 +71,7 @@
   const status = document.getElementById('fileImportStatus');
   const button = document.getElementById('extractFiles');
   if (!status || !button) return;
-  status.textContent = 'Extractor ready. Choose a PDF or screenshots, then tap Extract recipe text.';
+  status.textContent = 'Photo importer v19. Choose recipe photos or a PDF, then tap Extract recipe.';
   window.addEventListener('error', e => { if (e.filename && /pdf|tesseract/i.test(e.filename)) status.textContent = 'File extraction error: ' + e.message; });
   // Client-side extraction avoids server-side website restrictions and paid AI APIs.
   async function loadPdfJs() {
@@ -143,8 +143,9 @@
       if(files.every(f=>f.type.startsWith('image/')||/\.(png|jpe?g|webp)$/i.test(f.name))){
         try {
           const health=await fetch('/api/health',{cache:'no-store'}).then(r=>r.json());
+          if(!health.visionEnabled) throw Error('Gemini is not enabled on the running server. Check GEMINI_API_KEY and redeploy.');
           if(health.visionEnabled){
-            if(!confirm('Send these recipe photos to Google Gemini for recognition? Cancel to use local OCR instead.')) throw Error('Local OCR selected');
+            if(!confirm('Send these recipe photos to Google Gemini for recognition? Cancel to use local OCR instead.')) {status.textContent='Photo import cancelled.';return;}
             status.textContent='Preparing photos for AI recognition…';
             const images=[];
             for(const file of files){
@@ -165,7 +166,7 @@
             status.textContent='Recipe ready for review. Choose portions and check the ingredients before saving.';
             return;
           }
-        }catch(error){status.textContent=error.message+' — trying local OCR.';}
+        }catch(error){status.textContent='Photo AI: '+error.message;return;}
       }
       const parts = [];
       for (let i = 0; i < files.length; i++) {
@@ -224,5 +225,5 @@
 
 })();
 </script>
-<script src="/app.js?v=18"></script>
+<script src="/app.js?v=19"></script>
 </body></html>
