@@ -216,6 +216,30 @@
     if (!ingredients.length || !instructions.length) throw new Error('Could not identify both the ingredients and instructions. Try adding the recipe manually.');
     return {title: lines[0].replace(/^#+\s*/, '').slice(0,100) || 'Pasted recipe', ingredients, instructions};
   }
+  let photoVariants=[];
+  function fillPhotoVariant(){
+    const r=photoVariants[Number($('photoVariant').value)];
+    if(!r)return;
+    $('photoTitle').value=r.title;
+    $('photoTime').value=r.totalTime;
+    $('photoIngredients').value=r.ingredients.join('\n');
+    $('photoSteps').value=r.instructions.join('\n');
+  }
+  document.addEventListener('cookbook-photo-review',e=>{
+    photoVariants=e.detail.variants;
+    $('photoVariant').replaceChildren(...photoVariants.map((r,i)=>new Option(r.servings||'Recipe '+(i+1),String(i))));
+    $('photoWarnings').textContent=(e.detail.warnings||[]).join(' ')||'Check quantities and instructions against the original card before saving.';
+    fillPhotoVariant(); $('photoReview').classList.remove('hidden'); $('photoReview').scrollIntoView({behavior:'smooth',block:'start'});
+  });
+  $('photoVariant').onchange=fillPhotoVariant;
+  $('photoCancel').onclick=()=>{$('photoReview').classList.add('hidden');photoVariants=[];};
+  $('photoSave').onclick=()=>{
+    const r=photoVariants[Number($('photoVariant').value)];if(!r)return;
+    const title=$('photoTitle').value.trim(), ingredients=$('photoIngredients').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean), instructions=$('photoSteps').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    if(!title||!ingredients.length||!instructions.length)return toast('Complete the recipe before saving.');
+    saveRecipe({...r,title,totalTime:$('photoTime').value.trim(),ingredients,instructions});
+    $('photoReview').classList.add('hidden');photoVariants=[];$('recipeFiles').value='';
+  };
   $('usePaste').onclick = () => { try { const r = parsePasted($('pasteText').value); r.sourceUrl = $('recipeUrl').value.trim(); saveRecipe(r); $('pasteText').value=''; } catch(e) { toast(e.message); } };
   $('manualForm').addEventListener('submit', e => { e.preventDefault(); const ingredients = $('manualIngredients').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean); const instructions = $('manualSteps').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean); if (!ingredients.length || !instructions.length) return toast('Add ingredients and instructions first.'); saveRecipe({title:$('manualTitle').value.trim(),prepTime:$('manualPrep').value,cookTime:$('manualCook').value,ingredients,instructions}); $('manualForm').reset(); });
   $('googleSignIn').onclick = async () => {
