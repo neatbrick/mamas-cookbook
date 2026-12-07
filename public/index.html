@@ -41,6 +41,23 @@
 .modal-close:hover,.modal-close:focus-visible{background:var(--soft);color:var(--ink)}
 .modal h2{padding-right:34px}
 .serving-controls{display:flex;align-items:center;gap:12px;margin-top:5px}.serving-controls button{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--accent);font-size:22px;cursor:pointer;display:grid;place-items:center;line-height:1}.serving-controls button:disabled{opacity:.35;cursor:not-allowed}.serving-controls b{min-width:18px;text-align:center;font-size:20px}
+
+.recipe-columns{display:grid;grid-template-columns:minmax(0, 2fr) minmax(0, 3fr);gap:16px;align-items:start;margin-bottom:16px}
+.recipe-columns>.panel{min-width:0;margin:0;overflow-wrap:anywhere}
+.recipe-ingredients{background:var(--soft)}
+.ingredient-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px}
+.recipe-columns .ingredient span,.recipe-columns .step>div:last-child{min-width:0}
+@media(max-width:600px){
+.recipe-columns{grid-template-columns:minmax(0, 44fr) minmax(0, 56fr);gap:9px}
+.recipe-columns>.panel{padding:10px 8px}
+.recipe-columns h2{font-size:clamp(15px,4.5vw,21px);margin-bottom:8px}
+.recipe-columns .ingredient{gap:6px;font-size:13px;line-height:1.5;padding:10px 0}
+.recipe-columns .ingredient input{width:16px;height:16px;margin-top:3px}
+.recipe-columns .step{gap:6px;font-size:13px;line-height:1.6;padding:10px 0}
+.recipe-columns .stepnum{width:20px;height:20px;font-size:11px}
+.recipe-ingredients .pill{font-size:10px;white-space:normal}
+.recipe-ingredients #resetIngredients{max-width:100%;white-space:normal}
+}
 </style>
 </head>
 <body>
@@ -225,5 +242,5 @@
 
 })();
 </script>
-<script src="/app.js?v=19"></script>
+<script src="/app.js?v=20"></script>
 </body></html>
