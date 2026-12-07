@@ -90,6 +90,46 @@
     }
     return window.Tesseract;
   }
+  async function prepareScreenshot(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const scale = Math.min(2, 3000 / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext('2d', {willReadFrequently:true});
+      ctx.fillStyle = '#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const pixels = ctx.getImageData(0,0,canvas.width,canvas.height);
+      const d = pixels.data;
+      for (let k=0;k<d.length;k+=4) {
+        const gray = Math.round(.299*d[k]+.587*d[k+1]+.114*d[k+2]);
+        d[k]=d[k+1]=d[k+2]=gray;
+      }
+      ctx.putImageData(pixels,0,0);
+      return canvas;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function recognizeReadable(worker, canvas, t) {
+    const candidates = [];
+    for (const mode of [t.PSM.AUTO, t.PSM.SINGLE_BLOCK, t.PSM.SPARSE_TEXT]) {
+      await worker.setParameters({tessedit_pageseg_mode: mode, preserve_interword_spaces:'1'});
+      const {data} = await worker.recognize(canvas);
+      const text = (data.text || '').trim();
+      const words = text.match(/[A-Za-z]{2,}/g) || [];
+      const letters = (text.match(/[A-Za-z]/g) || []).length;
+      const common = (text.match(/\b(?:ingredients|instructions|directions|cup|cups|tablespoon|teaspoon|salt|sugar|flour|water|mix|add|cook|bake|minutes|and|the|with)\b/gi)||[]).length;
+      const score = Number(data.confidence || 0);
+      if (score >= 65 && words.length >= 5 && letters >= 20 && common >= 1) candidates.push({text,score:score+Math.min(common,10)});
+      if (score >= 88 && common >= 2 && words.length >= 5) return text;
+    }
+    candidates.sort((a,b)=>b.score-a.score);
+    if (!candidates.length) throw new Error('Screenshot text could not be read reliably. Crop to the recipe text, use a sharp original screenshot, and try again. Existing pasted text was not changed.');
+    return candidates[0].text;
+  }
   button.addEventListener('click', async () => {
     const files = Array.from(document.getElementById('recipeFiles').files || []);
     const status = document.getElementById('fileImportStatus'), button = document.getElementById('extractFiles');
@@ -127,7 +167,7 @@
               const canvas = document.createElement('canvas');
               canvas.width = viewport.width; canvas.height = viewport.height;
               await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise;
-              text = (await worker.recognize(canvas)).data.text;
+              text = await recognizeReadable(worker, canvas, t);
             }
             parts.push(text);
           }
@@ -135,7 +175,9 @@
         } else if (file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name)) {
           const t = await loadOcr();
           if (!worker) worker = await t.createWorker('eng');
-          parts.push((await worker.recognize(file)).data.text);
+          const canvas = await prepareScreenshot(file);
+          parts.push(await recognizeReadable(worker, canvas, t));
+          canvas.width = canvas.height = 1;
         } else throw new Error('Unsupported file type: ' + file.name);
       }
       const extracted = parts.join('\n\n').trim();
@@ -154,5 +196,5 @@
 
 })();
 </script>
-<script src="/app.js?v=16"></script>
+<script src="/app.js?v=17"></script>
 </body></html>
