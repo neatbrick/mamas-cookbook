@@ -50,7 +50,7 @@
 <section id="page-recipes"><div class="heading"><div><div class="eyebrow">THE COLLECTION</div><h1>My Recipes</h1><p>Your favorite meals, all in one place.</p></div><button class="btn primary" id="addMain">＋ Add recipe</button></div><input class="search" id="search" placeholder="⌕  Search your cookbook..."><div id="recipeGrid" class="grid"></div><div id="empty" class="empty hidden"><div class="emoji">📖</div><h2>Your cookbook starts here</h2><p>Import a recipe from a website or add one yourself. Your next favorite meal is waiting.</p><button class="btn primary" id="emptyAdd">Add your first recipe</button></div></section>
 <section id="page-favorites" class="hidden"><div class="heading"><div><div class="eyebrow">SAVED WITH LOVE</div><h1>Favorites</h1><p>The recipes you come back to most.</p></div></div><div id="favoriteGrid" class="grid"></div></section>
 <section id="page-import" class="hidden"><button class="back" data-back>← Back to My Recipes</button><div class="heading"><div><div class="eyebrow">GROW YOUR COLLECTION</div><h1>Add a recipe</h1><p>Bring something delicious into your cookbook.</p></div></div><div class="panel"><h2>Import from a website</h2><p class="muted small">Paste a recipe link. Mama's Cookbook will fetch the page, find the recipe, and tidy it up for you.</p><form id="importForm"><label class="label" for="recipeUrl">Recipe website URL</label><div class="row"><input class="field" id="recipeUrl" type="url" required placeholder="https://example.com/recipe"><button class="btn primary" id="importBtn" type="submit">Import recipe →</button></div></form><div id="importStatus" class="status" role="status">Works best with public recipe pages. Some sites may block automated access.</div><div class="footer-note">If a website blocks importing, you can paste the recipe text below instead.</div><label class="label" for="pasteText">Paste recipe text (optional fallback)</label><textarea class="field" id="pasteText" rows="5" placeholder="Paste ingredients and cooking instructions here..."></textarea><button class="btn ghost" id="usePaste" style="margin-top:10px">Format pasted recipe</button></div>
-<div class="panel"><h2>Import from PDF or Screenshot</h2><p class="muted small">Works on iPhone and Android. Open the recipe in your browser, use Share or Print to save a PDF, or take a screenshot. Upload it here to extract recipe text on your device without OpenAI credits.</p><label class="label" for="recipeFiles">Choose PDF or screenshots</label><input class="field" id="recipeFiles" type="file" accept=".pdf,application/pdf,image/png,image/jpeg,image/webp" multiple><button class="btn primary" type="button" id="extractFiles" style="margin-top:10px" onclick="document.getElementById(&quot;fileImportStatus&quot;).textContent=&quot;Starting extraction…&quot;">Extract recipe text</button><div class="status" id="fileImportStatus" role="status">Choose a PDF (up to 50 pages) or multiple screenshots in recipe order. Review the extracted text before saving.</div></div><div class="panel"><h2>Add manually</h2><p class="muted small">Have a recipe from a cookbook or family member? Add it here.</p><form id="manualForm"><label class="label">Recipe name</label><input class="field" id="manualTitle" required placeholder="Grandma's apple cake"><div class="row"><div><label class="label">Prep time</label><input class="field" id="manualPrep" placeholder="15 minutes"></div><div><label class="label">Cook time</label><input class="field" id="manualCook" placeholder="40 minutes"></div></div><label class="label">Ingredients — one per line</label><textarea class="field" id="manualIngredients" rows="5" required placeholder="2 cups flour&#10;1 cup milk&#10;2 eggs"></textarea><label class="label">Instructions — one step per line</label><textarea class="field" id="manualSteps" rows="5" required placeholder="Preheat the oven.&#10;Mix the dry ingredients.&#10;Bake until golden."></textarea><button class="btn primary" style="margin-top:14px;width:100%" type="submit">Save to My Recipes</button></form></div></section>
+<div class="panel"><h2>Import from PDF or Screenshot</h2><p class="muted small">Works on iPhone and Android. Open the recipe in your browser, use Share or Print to save a PDF, or take a screenshot. Photos can be sent to Google Gemini for structured recipe recognition when configured. PDFs and local OCR remain available.</p><label class="label" for="recipeFiles">Choose PDF or screenshots</label><input class="field" id="recipeFiles" type="file" accept=".pdf,application/pdf,image/png,image/jpeg,image/webp" multiple><button class="btn primary" type="button" id="extractFiles" style="margin-top:10px" onclick="document.getElementById(&quot;fileImportStatus&quot;).textContent=&quot;Starting extraction…&quot;">Extract recipe</button><div class="status" id="fileImportStatus" role="status">Choose a PDF (up to 50 pages) or multiple screenshots in recipe order. Review the extracted text before saving.</div><div id="photoReview" class="hidden" style="margin-top:16px"><h3>Review photo recipe</h3><p class="muted small" id="photoWarnings"></p><label class="label" for="photoVariant">Portions from recipe card</label><select class="field" id="photoVariant"></select><label class="label">Recipe name</label><input class="field" id="photoTitle"><label class="label">Total time</label><input class="field" id="photoTime"><label class="label">Ingredients (one per line)</label><textarea class="field" id="photoIngredients" rows="8"></textarea><label class="label">Instructions (one per line)</label><textarea class="field" id="photoSteps" rows="8"></textarea><button class="btn primary" type="button" id="photoSave">Save reviewed recipe</button><button class="btn ghost" type="button" id="photoCancel">Cancel</button></div></div><div class="panel"><h2>Add manually</h2><p class="muted small">Have a recipe from a cookbook or family member? Add it here.</p><form id="manualForm"><label class="label">Recipe name</label><input class="field" id="manualTitle" required placeholder="Grandma's apple cake"><div class="row"><div><label class="label">Prep time</label><input class="field" id="manualPrep" placeholder="15 minutes"></div><div><label class="label">Cook time</label><input class="field" id="manualCook" placeholder="40 minutes"></div></div><label class="label">Ingredients — one per line</label><textarea class="field" id="manualIngredients" rows="5" required placeholder="2 cups flour&#10;1 cup milk&#10;2 eggs"></textarea><label class="label">Instructions — one step per line</label><textarea class="field" id="manualSteps" rows="5" required placeholder="Preheat the oven.&#10;Mix the dry ingredients.&#10;Bake until golden."></textarea><button class="btn primary" style="margin-top:14px;width:100%" type="submit">Save to My Recipes</button></form></div></section>
 <section id="page-detail" class="hidden"><button class="back" id="detailBack">← Back to My Recipes</button><div id="detail"></div></section>
 </main></div>
 <nav class="mobile-nav"><button data-page="recipes"><span>▤</span>My Recipes</button><button data-page="import"><span>＋</span>Add recipe</button><button data-page="favorites"><span>♡</span>Favorites</button></nav><div id="toast" class="toast hidden" role="status"></div>
@@ -139,6 +139,34 @@
     button.disabled = true;
     let worker;
     try {
+      document.getElementById('photoReview').classList.add('hidden');
+      if(files.every(f=>f.type.startsWith('image/')||/\.(png|jpe?g|webp)$/i.test(f.name))){
+        try {
+          const health=await fetch('/api/health',{cache:'no-store'}).then(r=>r.json());
+          if(health.visionEnabled){
+            if(!confirm('Send these recipe photos to Google Gemini for recognition? Cancel to use local OCR instead.')) throw Error('Local OCR selected');
+            status.textContent='Preparing photos for AI recognition…';
+            const images=[];
+            for(const file of files){
+              const url=URL.createObjectURL(file);
+              try{
+                const img=new Image();img.src=url;await img.decode();
+                const scale=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight));
+                const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.naturalWidth*scale));c.height=Math.max(1,Math.round(img.naturalHeight*scale));
+                const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);
+                images.push({mimeType:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]});c.width=c.height=1;
+              }finally{URL.revokeObjectURL(url);}
+            }
+            status.textContent='AI is reading your recipe cards…';
+            const response=await fetch('/api/import-photos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({images})});
+            const result=await response.json();
+            if(!response.ok)throw Error(result.error||'AI extraction failed');
+            document.dispatchEvent(new CustomEvent('cookbook-photo-review',{detail:result}));
+            status.textContent='Recipe ready for review. Choose portions and check the ingredients before saving.';
+            return;
+          }
+        }catch(error){status.textContent=error.message+' — trying local OCR.';}
+      }
       const parts = [];
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
@@ -196,5 +224,5 @@
 
 })();
 </script>
-<script src="/app.js?v=17"></script>
+<script src="/app.js?v=18"></script>
 </body></html>
