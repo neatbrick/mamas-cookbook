@@ -74,9 +74,9 @@
   }
   function setPage(next) {
     page = next;
-    ['recipes','favorites','import','detail'].forEach(p => $(`page-${p}`).classList.toggle('hidden', p !== next));
+    ['recipes','favorites','import','detail','kitchen','legacy'].forEach(p => $(`page-${p}`).classList.toggle('hidden', p !== next));
     document.querySelectorAll('[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === next));
-    if (next === 'recipes' || next === 'favorites') render();
+    if (['recipes','favorites','kitchen','legacy'].includes(next)) render();
     window.scrollTo({top:0, behavior:'smooth'});
   }
   const validPhoto = value => typeof value === 'string' && (/^https?:\/\//i.test(value) || /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(value));
@@ -127,6 +127,7 @@
     return `<article class="recipe" data-open="${escapeHtml(r.id)}"><div class="recipe-image">${image}</div><div class="recipe-body"><div class="recipe-title">${escapeHtml(r.title)}</div><div class="meta">⏱ ${escapeHtml(r.totalTime || [r.prepTime,r.cookTime].filter(Boolean).join(' prep · ') || 'Time not specified')}</div><div class="recipe-sub"><span>${(r.ingredients||[]).length} ingredients · ${(r.instructions||[]).length} steps</span><span>${r.favorite ? '♥' : '♡'}</span></div></div></article>`;
   }
   function render() {
+    if(page==='kitchen')renderKitchen(); if(page==='legacy')renderLegacy();
     $('count').textContent = recipes.length;
     const query = $('search').value.trim().toLowerCase();
     const filtered = recipes.filter(r => (r.title || '').toLowerCase().includes(query));
@@ -136,6 +137,39 @@
     const favorites = recipes.filter(r => r.favorite);
     $('favoriteGrid').innerHTML = favorites.length ? favorites.map(card).join('') : '<p class="muted small">No favorites yet. Open a recipe and tap the heart to save it here.</p>';
   }
+
+
+  const pantryKey=()=> 'mamas-kitchen-v1:'+ (user?.id||'guest');
+  function pantry(){try{return JSON.parse(localStorage.getItem(pantryKey())||'[]')}catch{return []}}
+  function savePantry(items){try{localStorage.setItem(pantryKey(),JSON.stringify(items));renderKitchen();return true}catch{toast('Could not save kitchen inventory.');return false}}
+  function ingredientWords(value){
+    return String(value||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/\([^)]*\)/g,' ').replace(/\b(?:cups?|tbsp|tsp|tablespoons?|teaspoons?|grams?|kg|mg|g|ml|litres?|ounces?|oz|lbs?|pounds?|cloves?|pinch|chopped|diced|minced|sliced|fresh|large|small|medium|to taste|of|optional|divided)\b/g,' ').replace(/[^a-z ]/g,' ').trim().split(/\s+/).filter(Boolean).map(x=>x==='tomatoes'?'tomato':x==='potatoes'?'potato':x.length>3&&x.endsWith('s')&&!x.endsWith('ss')?x.slice(0,-1):x);
+  }
+  function renderKitchen(){
+    const items=pantry(), today=new Date().toLocaleDateString('en-CA');
+    $('kitchenItems').innerHTML=items.length?['Fridge','Freezer','Pantry'].map(cat=>'<h3>'+cat+'</h3>'+items.filter(x=>x.category===cat).map(x=>'<div class="kitchen-item"><div><strong>'+escapeHtml(x.name)+'</strong><div class="muted small">'+(x.expiry?'Use by '+escapeHtml(x.expiry)+(x.expiry<today?' · past date':''):'')+'</div></div><button class="btn ghost" data-pantry-remove="'+escapeHtml(x.id)+'" aria-label="Remove ingredient">Remove</button></div>').join('')).join(''):'<p class="muted">Add ingredients you have at home.</p>';
+    const available=items.filter(x=>!x.expiry||x.expiry>=today).map(x=>ingredientWords(x.name));
+    const matches=recipes.map(r=>{const needs=(r.ingredients||[]).map(x=>x.name||x);const missing=needs.filter(n=>{const words=ingredientWords(n);return !words.length||!available.some(p=>p.length&&words.every(t=>p.includes(t)))});return {r,missing,score:needs.length?Math.round(100*(needs.length-missing.length)/needs.length):0}}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
+    $('kitchenMatches').innerHTML=matches.length?matches.map(({r,missing,score})=>'<button class="kitchen-match" data-open="'+escapeHtml(r.id)+'"><strong>'+escapeHtml(r.title)+'</strong><span>'+score+'% ingredient match</span><div class="progress"><span style="width:'+score+'%"></span></div><small>'+escapeHtml(missing.length?'Check or buy: '+missing.join(', '):'All ingredient names matched — check quantities.')+'</small></button>').join(''):'<p class="muted">No matching recipes yet. Add more ingredients or save recipes.</p>';
+  }
+  function renderLegacy(){
+    const list=recipes.filter(r=>r.legacy);
+    $('legacyGrid').innerHTML=list.length?list.map(r=>'<article class="panel"><h2>'+escapeHtml(r.title)+'</h2><p class="muted">'+escapeHtml(r.legacy.from||'Family recipe')+'</p><p class="legacy-story">'+escapeHtml(r.legacy.story||'')+'</p><button class="btn ghost" data-open="'+escapeHtml(r.id)+'">View recipe</button></article>').join(''):'<p class="muted">Preserve your first family recipe below.</p>';
+    $('legacySelect').replaceChildren(new Option('Choose a saved recipe',''),...recipes.map(r=>new Option(r.title,r.id)));
+  }
+  function editLegacy(r){
+    setPage('detail');currentId=r.id;
+    const legacy=r.legacy||{};
+    $('detail').innerHTML='<div class="panel"><h2>Family Legacy</h2><p>'+escapeHtml(r.title)+'</p><form id="legacyForm"><label class="label" for="legacyFrom">Passed down from</label><input class="field" id="legacyFrom" maxlength="150"><label class="label" for="legacyStory">Family story or memories</label><textarea class="field" id="legacyStory" rows="6" maxlength="5000"></textarea><label class="label" for="legacyPhotos">Original recipe card photos (up to 3 total)</label><input class="field" type="file" id="legacyPhotos" accept="image/*" multiple><p class="muted small">Photos are compressed copies. Keep your original files.</p><div id="legacyPreview"></div><button class="btn primary" type="submit">Save family recipe</button> <button class="btn ghost" type="button" id="legacyCancel">Cancel</button></form></div>';
+    $('legacyFrom').value=legacy.from||'';$('legacyStory').value=legacy.story||'';
+    let photos=(legacy.photos||[]).filter(validPhoto).slice(0,3);
+    const preview=()=>{$('legacyPreview').innerHTML=photos.map((p,i)=>'<div class="legacy-photo"><img src="'+escapeHtml(p)+'" alt="Original recipe card"><button type="button" class="btn ghost" data-remove-legacy="'+i+'">Remove</button></div>').join('');$('legacyPreview').querySelectorAll('[data-remove-legacy]').forEach(b=>b.onclick=()=>{photos.splice(Number(b.dataset.removeLegacy),1);preview()})};preview();
+    $('legacyCancel').onclick=()=>showDetail(r.id);
+    $('legacyForm').onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector('[type=submit]');button.disabled=true;try{const files=[...$('legacyPhotos').files];if(photos.length+files.length>3)throw Error('Choose up to three photos total.');const added=[];for(const file of files)added.push(await readRecipePhoto(file));await commitEdit(r,{legacy:{from:$('legacyFrom').value.trim(),story:$('legacyStory').value.trim(),photos:[...photos,...added]}});showDetail(r.id)}catch(err){toast(err.message);button.disabled=false}};
+  }
+  $('kitchenForm').onsubmit=e=>{e.preventDefault();const name=$('kitchenName').value.trim();if(!name)return;const items=pantry();if(items.some(x=>x.name.toLowerCase()===name.toLowerCase()))return toast('Already in your kitchen.');if(savePantry([...items,{id:uid(),name,category:$('kitchenCategory').value,expiry:$('kitchenExpiry').value}]))e.target.reset()};
+  $('kitchenItems').onclick=e=>{const b=e.target.closest('[data-pantry-remove]');if(b)savePantry(pantry().filter(x=>x.id!==b.dataset.pantryRemove))};
+  $('legacyAdd').onclick=()=>{const r=recipes.find(x=>x.id===$('legacySelect').value);if(r)editLegacy(r);else toast('Choose a saved recipe first.')};
 
   const servingChoices = new Map();
   const fractionMap = {'½':.5,'⅓':1/3,'⅔':2/3,'¼':.25,'¾':.75,'⅛':.125,'⅜':.375,'⅝':.625,'⅞':.875};
@@ -202,6 +236,8 @@
       <div class="panel recipe-instructions"><h2>Instructions</h2>${(r.instructions||[]).map((step,i)=>`<div class="step"><div class="stepnum">${i+1}</div><div>${escapeHtml(step)}</div></div>`).join('') || '<p class="muted small">No instructions added.</p>'}</div>
 </div>
       ${r.sourceUrl ? `<p class="muted small">Original recipe: <a href="${escapeHtml(r.sourceUrl)}" target="_blank" rel="noopener noreferrer">View website ↗</a></p>` : ''}`;
+    $('detail').insertAdjacentHTML('beforeend', '<div class="panel"><h2>Family Legacy</h2>'+(r.legacy?'<p class="muted">'+escapeHtml(r.legacy.from||'Family recipe')+'</p><p class="legacy-story">'+escapeHtml(r.legacy.story||'')+'</p>'+(r.legacy.photos||[]).filter(validPhoto).map(p=>'<a href="'+escapeHtml(p)+'" download="recipe-card.jpg"><img class="legacy-card-image" src="'+escapeHtml(p)+'" alt="Original recipe card"></a>').join(''):'')+'<button class="btn ghost" id="legacyEdit">'+(r.legacy?'Edit family story':'Preserve as family recipe')+'</button></div>');
+    $('legacyEdit').onclick=()=>editLegacy(r);
     if (baseServings) {
       $('servingMinus').onclick=()=>{ if(chosenServings>1){servingChoices.set(id,chosenServings-1);showDetail(id);} };
       $('servingPlus').onclick=()=>{ if(chosenServings<100){servingChoices.set(id,chosenServings+1);showDetail(id);} };
