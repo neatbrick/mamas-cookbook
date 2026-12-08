@@ -58,7 +58,27 @@
 .recipe-ingredients .pill{font-size:10px;white-space:normal}
 .recipe-ingredients #resetIngredients{max-width:100%;white-space:normal}
 }
-.recipe-photo-area{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 18px}.detail-photo{width:150px;height:120px;object-fit:cover;border-radius:14px}.recipe-photo-area input[hidden]{display:none}</style>
+.recipe-photo-area{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 18px}.detail-photo{width:150px;height:120px;object-fit:cover;border-radius:14px}.recipe-photo-area input[hidden]{display:none}
+
+/* Recipe detail actions: clear, touch-friendly controls below the full-width title. */
+.recipe-detail-top{display:block}
+.recipe-detail-top>div:first-child{min-width:0}
+.recipe-detail-top h1{overflow-wrap:break-word}
+.recipe-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0 4px}
+.recipe-actions .recipe-action{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:10px 16px;border:1px solid #d8d0c0;border-radius:12px;background:var(--paper);color:var(--ink);font-size:13px;font-weight:700;line-height:1.2;white-space:nowrap;transition:background .15s,border-color .15s,transform .15s}
+.recipe-actions .recipe-action svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.recipe-actions .recipe-action:hover{background:#f2f1e9;border-color:#b6c3a1}
+.recipe-actions .recipe-action:active{transform:translateY(1px)}
+.recipe-actions .recipe-action:focus-visible{outline:3px solid #a5b58b;outline-offset:3px}
+.recipe-actions .recipe-action.favorite{color:var(--accent-dark);border-color:#b8c9a5;background:var(--soft)}
+.recipe-actions .recipe-action.favorite.is-saved{background:var(--accent);border-color:var(--accent);color:white}
+.recipe-actions .recipe-action.favorite.is-saved svg{fill:currentColor}
+.recipe-actions .recipe-action.danger{color:#a4433d;border-color:#e8bcb6;background:#fffaf7}
+.recipe-actions .recipe-action.danger:hover{background:#fbe9e5;border-color:#d9948b}
+.recipe-actions .recipe-action:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:620px){.recipe-actions{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;margin:16px 0 4px}.recipe-actions .recipe-action{width:100%;padding:10px 7px;font-size:12px;gap:6px}.recipe-actions .recipe-action svg{width:17px;height:17px}}
+@media(max-width:340px){.recipe-actions .recipe-action{font-size:11px;gap:4px;padding:9px 4px}.recipe-actions .recipe-action svg{width:15px;height:15px}}
+</style>
 </head>
 <body>
 <header class="top shell"><a class="brand" id="brandHome" href="/" aria-label="Mama’s Cookbook — return to My Recipes"><div class="brandmark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Mama’s Cookbook logo" style="display:block;width:100%;height:100%"><rect width="512" height="512" rx="112" fill="#687b4d"/><path d="M140 177h232v191a28 28 0 0 1-28 28H168a28 28 0 0 1-28-28z" fill="#fffdf8"/><path d="M115 177h282v37H115z" fill="#e7e1d4"/><path d="M207 140c-22-25 18-32 0-58m52 58c-22-25 18-32 0-58m52 58c-22-25 18-32 0-58" fill="none" stroke="#fffdf8" stroke-width="13" stroke-linecap="round"/><path d="M191 258h130M191 302h130" stroke="#687b4d" stroke-width="14" stroke-linecap="round"/></svg></div><div><strong>Mama's Cookbook</strong><small>Your personal cookbook</small></div></a><div style="display:flex;gap:8px;align-items:center"><button class="btn ghost" id="accountBtn" style="font-size:12px">👤 Sign in</button></div></header>
