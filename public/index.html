@@ -58,7 +58,7 @@
 .recipe-ingredients .pill{font-size:10px;white-space:normal}
 .recipe-ingredients #resetIngredients{max-width:100%;white-space:normal}
 }
-.recipe-photo-area{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 18px}.detail-photo{width:150px;height:120px;object-fit:cover;border-radius:14px}.recipe-photo-area input[hidden]{display:none}
+.recipe-photo-area{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin:18px 0}.detail-photo{display:block;width:100%;max-width:720px;height:auto;max-height:520px;object-fit:contain;object-position:center;border-radius:14px;background:var(--paper)}.recipe-photo-area input[hidden]{display:none}
 
 /* Recipe detail actions: clear, touch-friendly controls below the full-width title. */
 .recipe-detail-top{display:block}
@@ -78,6 +78,7 @@
 .recipe-actions .recipe-action:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:620px){.recipe-actions{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;margin:16px 0 4px}.recipe-actions .recipe-action{width:100%;padding:10px 7px;font-size:12px;gap:6px}.recipe-actions .recipe-action svg{width:17px;height:17px}}
 @media(max-width:340px){.recipe-actions .recipe-action{font-size:11px;gap:4px;padding:9px 4px}.recipe-actions .recipe-action svg{width:15px;height:15px}}
+#detail .recipe-detail-top p{display:none!important}
 </style>
 </head>
 <body>
@@ -262,5 +263,5 @@
 
 })();
 </script>
-<script src="/app.js?v=21"></script>
+<script src="/app.js?v=22"></script>
 </body></html>
