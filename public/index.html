@@ -81,6 +81,7 @@
 #detail .recipe-detail-top p{display:none!important}
 .photo-target{position:relative;display:block;width:100%;max-width:720px;padding:0;border:0;border-radius:14px;overflow:hidden;background:var(--paper);cursor:pointer}.photo-target.no-photo{width:auto;min-height:44px;aspect-ratio:auto;border:1px solid var(--line);background:transparent;border-radius:10px}.photo-target .detail-photo{width:100%;display:block}.photo-overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(230,230,230,.78);color:#30352d;font-weight:700;font-size:16px;opacity:0;transition:opacity .18s}.photo-target:hover .photo-overlay,.photo-target:focus .photo-overlay,.photo-target:active .photo-overlay,.photo-target:disabled .photo-overlay{opacity:1}.photo-target:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .photo-target.no-photo .photo-overlay{position:static;opacity:1;background:transparent;padding:11px 16px;font-size:14px;display:flex;gap:7px}.photo-target.no-photo .photo-overlay::before{content:'+';font-size:18px;color:var(--accent)}.photo-target.no-photo:hover{background:var(--soft)}
+.photo-dialog{border:1px solid var(--line);border-radius:22px;background:var(--paper);color:var(--ink);padding:0;width:min(420px,calc(100% - 32px));max-width:none;box-shadow:0 20px 70px #25271f33}.photo-dialog[open]{animation:photo-enter .24s cubic-bezier(.2,.75,.25,1) both}.photo-dialog::backdrop{background:#25271f66;animation:photo-fade .24s ease both}.photo-dialog-inner{padding:26px;display:grid;gap:12px;text-align:center}.photo-dialog h2{font-family:Georgia,serif;font-weight:500;font-size:26px;margin:0}.photo-dialog p{color:var(--muted);font-size:14px;margin:0 0 8px}.photo-dialog-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:var(--soft);color:var(--accent-dark);font-size:28px;margin:auto}.photo-dialog .btn{min-height:46px}.photo-grip{display:none}@keyframes photo-enter{from{opacity:0;transform:translateY(24px) scale(.98)}to{opacity:1;transform:none}}@keyframes photo-fade{from{opacity:0}to{opacity:1}}@media(max-width:620px){.photo-dialog{position:fixed;inset:auto 0 0;margin:0;width:100%;border-radius:24px 24px 0 0}.photo-dialog-inner{padding:12px 24px calc(24px + env(safe-area-inset-bottom,0px))}.photo-grip{display:block;width:36px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 8px}@keyframes photo-enter{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:none}}}@media(prefers-reduced-motion:reduce){.photo-dialog[open],.photo-dialog::backdrop{animation:none}}
 </style>
 </head>
 <body>
@@ -265,5 +266,5 @@
 
 })();
 </script>
-<script src="/app.js?v=24"></script>
+<script src="/app.js?v=25"></script>
 </body></html>
