@@ -79,8 +79,51 @@
     if (next === 'recipes' || next === 'favorites') render();
     window.scrollTo({top:0, behavior:'smooth'});
   }
+  const validPhoto = value => typeof value === 'string' && (/^https?:\/\//i.test(value) || /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(value));
+  async function readRecipePhoto(file) {
+    if (!file || file.size > 20*1024*1024) throw Error('Choose a photo smaller than 20 MB.');
+    const url=URL.createObjectURL(file);
+    try {
+      const img=new Image(); img.src=url; await img.decode();
+      const scale=Math.min(1,800/Math.max(img.naturalWidth,img.naturalHeight));
+      const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(img.naturalWidth*scale)); c.height=Math.max(1,Math.round(img.naturalHeight*scale));
+      const ctx=c.getContext('2d'); ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);
+      let result=c.toDataURL('image/jpeg',.72);
+      if(result.length>350000) result=c.toDataURL('image/jpeg',.45);
+      if(result.length>350000) throw Error('Photo is too large after compression.');
+      return result;
+    } finally {URL.revokeObjectURL(url);}
+  }
+  async function commitEdit(r, changes) {
+    const previous={...r}; Object.assign(r,changes);
+    try {localStorage.setItem(localKey,JSON.stringify(recipes));}
+    catch(e){Object.assign(r,previous);throw Error('Device storage is full. Changes were not saved.');}
+    render();
+    if(user && supabase) {
+      try {await syncOne(r.id);} catch(e){toast('Saved on this device; cloud sync failed.');return;}
+    }
+    toast('Recipe updated.');
+  }
+  function editRecipe(r) {
+    const fields=[['title','Recipe name'],['description','Description'],['prepTime','Prep time'],['cookTime','Cook time'],['totalTime','Total time'],['servings','Base servings (for the ingredient quantities below)']];
+    $('detail').innerHTML='<div class="panel"><h2>Edit recipe</h2><form id="editRecipeForm">'+fields.map(([key,label])=>'<label class="label" for="edit-'+key+'">'+label+'</label><input class="field" id="edit-'+key+'" '+(key==='title'?'required':'')+' value="'+escapeHtml(r[key]||'')+'">').join('')+'<label class="label" for="editIngredients">Ingredients (one per line)</label><textarea class="field" id="editIngredients" rows="9" required></textarea><label class="label" for="editSteps">Instructions (one per line)</label><textarea class="field" id="editSteps" rows="10" required></textarea><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" type="submit">Save changes</button><button class="btn ghost" type="button" id="cancelEdit">Cancel</button></div></form></div>';
+    $('editIngredients').value=(r.ingredients||[]).map(x=>x.name||x).join('\n');
+    $('editSteps').value=(r.instructions||[]).join('\n');
+    $('cancelEdit').onclick=()=>showDetail(r.id);
+    $('editRecipeForm').onsubmit=async e=>{
+      e.preventDefault();const changes=Object.fromEntries(fields.map(([key])=>[key,$('edit-'+key).value.trim()]));
+      const lines=id=>$(id).value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+      changes.ingredients=lines('editIngredients').map(name=>({name,checked:(r.ingredients||[]).some(x=>x.name===name&&x.checked)}));
+      changes.instructions=lines('editSteps');
+      if(!changes.title||!changes.ingredients.length||!changes.instructions.length)return toast('Enter a name, ingredients and instructions.');
+      const button=e.target.querySelector('[type=submit]');button.disabled=true;
+      try {await commitEdit(r,changes);servingChoices.delete(r.id);if(currentId===r.id&&page==='detail')showDetail(r.id);}
+      catch(error){toast(error.message);button.disabled=false;}
+    };
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
   function card(r) {
-    const image = r.image && /^https?:\/\//i.test(r.image) ? `<img src="${escapeHtml(r.image)}" alt="" loading="lazy" onerror="this.remove()">` : '🍲';
+    const image = validPhoto(r.image) ? `<img src="${escapeHtml(r.image)}" alt="" loading="lazy" onerror="this.remove()">` : '🍲';
     return `<article class="recipe" data-open="${escapeHtml(r.id)}"><div class="recipe-image">${image}</div><div class="recipe-body"><div class="recipe-title">${escapeHtml(r.title)}</div><div class="meta">⏱ ${escapeHtml(r.totalTime || [r.prepTime,r.cookTime].filter(Boolean).join(' prep · ') || 'Time not specified')}</div><div class="recipe-sub"><span>${(r.ingredients||[]).length} ingredients · ${(r.instructions||[]).length} steps</span><span>${r.favorite ? '♥' : '♡'}</span></div></div></article>`;
   }
   function render() {
@@ -138,7 +181,8 @@
     const chosenServings=baseServings ? (servingChoices.get(id) || baseServings) : null;
     const multiplier=baseServings ? chosenServings/baseServings : 1;
     const checked = (r.ingredients || []).filter(x => x.checked).length, total = (r.ingredients || []).length;
-    $('detail').innerHTML = `<div class="recipe-detail-top"><div><div class="eyebrow">FROM YOUR COOKBOOK</div><h1>${escapeHtml(r.title)}</h1><p class="muted small">${escapeHtml(r.description || '')}</p></div><div style="display:flex;gap:7px;flex-wrap:wrap"><button class="btn ghost" id="favoriteBtn">${r.favorite ? '♥ Saved' : '♡ Favorite'}</button><button class="btn ghost" id="deleteBtn">Delete</button></div></div>
+    $('detail').innerHTML = `<div class="recipe-detail-top"><div><div class="eyebrow">FROM YOUR COOKBOOK</div><h1>${escapeHtml(r.title)}</h1><p class="muted small">${escapeHtml(r.description || '')}</p></div><div style="display:flex;gap:7px;flex-wrap:wrap"><button class="btn ghost" id="favoriteBtn">${r.favorite ? '♥ Saved' : '♡ Favorite'}</button><button class="btn ghost" id="editBtn">Edit</button><button class="btn ghost" id="deleteBtn">Delete</button></div></div>
+      <div class="recipe-photo-area">${validPhoto(r.image)?`<img class="detail-photo" src="${escapeHtml(r.image)}" alt="${escapeHtml(r.title)}">`:``}<button class="btn ghost" id="addPhotoBtn">${validPhoto(r.image)?"Change photo":"Add Photo"}</button><input type="file" id="recipePhotoInput" accept="image/*" hidden></div>
       <div class="stats"><div class="stat"><small>Prep time</small><b>${escapeHtml(r.prepTime || '—')}</b></div><div class="stat"><small>Cook time</small><b>${escapeHtml(r.cookTime || '—')}</b></div><div class="stat"><small>Servings</small>${baseServings ? `<div class="serving-controls"><button type="button" id="servingMinus" aria-label="Decrease servings" ${chosenServings<=1?'disabled':''}>−</button><b>${chosenServings}</b><button type="button" id="servingPlus" aria-label="Increase servings" ${chosenServings>=100?'disabled':''}>+</button></div>` : `<b>${escapeHtml(r.servings || '—')}</b>`}</div></div>
       <div class="recipe-columns">      <div class="panel recipe-ingredients"><div class="ingredient-heading"><h2>Ingredients</h2><span class="pill" id="ingredientCount">${checked}/${total} checked</span></div><div class="progress"><span id="ingredientProgress" style="width:${total ? checked/total*100 : 0}%"></span></div><p class="muted small">Check off each ingredient as you gather or add it.</p><div id="ingredients">${(r.ingredients||[]).map((item,i)=>`<label class="ingredient ${item.checked?'checked':''}"><input type="checkbox" data-ingredient="${i}" ${item.checked?'checked':''}><span>${escapeHtml(scaleIngredient(item.name || item,multiplier))}</span></label>`).join('') || '<p class="muted small">No ingredients added.</p>'}</div><button class="btn ghost" id="resetIngredients" style="margin-top:12px;font-size:11px;padding:8px 11px">Reset checkboxes</button></div>
       <div class="panel recipe-instructions"><h2>Instructions</h2>${(r.instructions||[]).map((step,i)=>`<div class="step"><div class="stepnum">${i+1}</div><div>${escapeHtml(step)}</div></div>`).join('') || '<p class="muted small">No instructions added.</p>'}</div>
@@ -148,6 +192,14 @@
       $('servingMinus').onclick=()=>{ if(chosenServings>1){servingChoices.set(id,chosenServings-1);showDetail(id);} };
       $('servingPlus').onclick=()=>{ if(chosenServings<100){servingChoices.set(id,chosenServings+1);showDetail(id);} };
     }
+    $('editBtn').onclick=()=>editRecipe(r);
+    $('addPhotoBtn').onclick=()=>$('recipePhotoInput').click();
+    $('recipePhotoInput').onchange=async e=>{
+      const file=e.target.files[0];if(!file)return;
+      const button=$('addPhotoBtn');button.disabled=true;button.textContent='Saving photo…';
+      try {const image=await readRecipePhoto(file);await commitEdit(r,{image});if(currentId===id&&page==='detail')showDetail(id);}
+      catch(error){toast(error.message);button.disabled=false;button.textContent=validPhoto(r.image)?'Change photo':'Add Photo';}
+    };
     $('favoriteBtn').onclick = () => { r.favorite = !r.favorite; persist(); showDetail(id); };
     $('deleteBtn').onclick = async () => {
       if (!confirm('Permanently delete this recipe? This cannot be undone.')) return;
