@@ -362,7 +362,6 @@
   async function formatInstructions(r,interactive=false){
     const original=r.instructions.slice(), account=user?.id||'guest';
     if(!longInstructions(original))return;
-    if(interactive&&!confirm('Send long cooking instructions to Google Gemini to split them into shorter steps?'))return;
     try{
       const response=await fetch('/api/format-steps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({steps:original})});
       const data=await response.json();if(!response.ok)throw Error(data.error||'Formatting unavailable.');
@@ -378,7 +377,7 @@
   function saveRecipe(recipe) {
     const r = { id: uid(), title: decodeEntities(recipe.title || 'Untitled recipe'), description: decodeEntities(recipe.description || ''), prepTime: recipe.prepTime || '', cookTime: recipe.cookTime || '', totalTime: recipe.totalTime || '', servings: recipe.servings || '', image: recipe.image || '', ingredients: (recipe.ingredients || []).map(x => ({name: decodeEntities(typeof x === 'string' ? x : x.name), checked: false})), instructions: (recipe.instructions || []).map(decodeEntities), sourceUrl: recipe.sourceUrl || '', favorite: false, aiGenerated: recipe.aiGenerated === true, createdAt: new Date().toISOString() };
     recipes.unshift(r); currentId = r.id; persist(); setPage('recipes'); toast('Saved to My Recipes!');
-    if(longInstructions(r.instructions)&&confirm('This recipe has long instructions. Use Google Gemini to split them into shorter steps?'))formatInstructions(r);
+    if(longInstructions(r.instructions))formatInstructions(r);
   }
   $('addMain').onclick = $('emptyAdd').onclick = () => setPage('import');
   $('accountBtn').onclick = () => { $('authModal').classList.remove('hidden'); $('authStatus').textContent = supabase ? (user ? `Signed in as ${user.email}` : 'Sign in or create an account to enable cloud sync.') : 'Cloud sync needs Supabase project settings. See the setup guide.'; };
