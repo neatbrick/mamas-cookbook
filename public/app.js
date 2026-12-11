@@ -159,7 +159,7 @@
     const items=shoppingItems(),done=items.filter(x=>x.checked).length;
     $('shoppingSummary').textContent=items.length?done+' of '+items.length+' purchased':'Your shopping list is empty.';
     root.innerHTML=items.map((x,i)=>({x,i})).sort((a,b)=>compareShopping(a.x,b.x)).map(({x,i})=>'<div class="shopping-row '+(x.checked?'shopping-done':'')+'"><label><input type="checkbox" data-shop-check="'+i+'" '+(x.checked?'checked':'')+'><span><strong>'+escapeHtml(x.name)+'</strong>'+(x.source?'<small>'+escapeHtml(x.source)+'</small>':'')+'</span></label><input class="shopping-store" type="text" maxlength="100" data-shop-store="'+i+'" aria-label="Store for '+escapeHtml(x.name)+'" placeholder="Add store" value="'+escapeHtml(x.store||'')+'"><button type="button" class="shopping-remove" data-shop-remove="'+i+'" aria-label="Remove item">×</button></div>').join('')||'<p class="muted">Add groceries manually or send ingredients from a recipe.</p>';
-    root.querySelectorAll('[data-shop-store]').forEach(b=>{b.onchange=()=>{const i=Number(b.dataset.shopStore);items[i].store=b.value.slice(0,100);saveShopping(items)});
+    root.querySelectorAll('[data-shop-store]').forEach(b=>{b.onchange=()=>{const i=Number(b.dataset.shopStore);items[i].store=b.value.slice(0,100);saveShopping(items)};b.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();b.blur()}}});
     root.querySelectorAll('[data-shop-check]').forEach(b=>b.onchange=()=>{items[Number(b.dataset.shopCheck)].checked=b.checked;saveShopping(items)});
     root.querySelectorAll('[data-shop-remove]').forEach(b=>b.onclick=()=>{items.splice(Number(b.dataset.shopRemove),1);saveShopping(items)});
     $('shoppingClear').disabled=!done;
