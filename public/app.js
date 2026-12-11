@@ -74,9 +74,9 @@
   }
   function setPage(next) {
     page = next;
-    ['recipes','favorites','import','detail','kitchen','legacy'].forEach(p => $(`page-${p}`).classList.toggle('hidden', p !== next));
+    ['recipes','favorites','import','detail','kitchen','legacy','shopping'].forEach(p => $(`page-${p}`).classList.toggle('hidden', p !== next));
     document.querySelectorAll('[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === next));
-    if (['recipes','favorites','kitchen','legacy'].includes(next)) render();
+    if (['recipes','favorites','kitchen','legacy','shopping'].includes(next)) render();
     window.scrollTo({top:0, behavior:'smooth'});
   }
   const validPhoto = value => typeof value === 'string' && (/^https?:\/\//i.test(value) || /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(value));
@@ -127,7 +127,7 @@
     return `<article class="recipe" data-open="${escapeHtml(r.id)}"><div class="recipe-image">${image}</div><div class="recipe-body"><div class="recipe-title">${escapeHtml(r.title)}</div><div class="meta">⏱ ${escapeHtml(r.totalTime || [r.prepTime,r.cookTime].filter(Boolean).join(' prep · ') || 'Time not specified')}</div><div class="recipe-sub"><span>${(r.ingredients||[]).length} ingredients · ${(r.instructions||[]).length} steps</span><span>${r.favorite ? '♥' : '♡'}</span></div></div></article>`;
   }
   function render() {
-    if(page==='kitchen')renderKitchen(); if(page==='legacy')renderLegacy();
+    if(page==='shopping')renderShopping(); if(page==='kitchen')renderKitchen(); if(page==='legacy')renderLegacy();
     $('count').textContent = recipes.length;
     const query = $('search').value.trim().toLowerCase();
     const filtered = recipes.filter(r => (r.title || '').toLowerCase().includes(query));
@@ -140,6 +140,30 @@
 
 
   const pantryKey=()=> 'mamas-kitchen-v1:'+ (user?.id||'guest');
+
+  function shoppingKey(){return 'mamas-shopping-v1:'+(user?.id||'guest')}
+  function shoppingItems(){try{const v=JSON.parse(localStorage.getItem(shoppingKey())||'[]');return Array.isArray(v)?v:[]}catch{return []}}
+  function saveShopping(items){try{localStorage.setItem(shoppingKey(),JSON.stringify(items));if(page==='shopping')renderShopping();return true}catch{toast('Could not save shopping list.');return false}}
+  function addShopping(lines,source=''){
+    const items=shoppingItems();
+    const added=lines.map(x=>String(x).trim()).filter(Boolean).map(name=>({name,source,checked:false}));
+    if(!added.length){toast('No ingredients to add.');return}
+    if(saveShopping(items.concat(added)))toast(added.length+' item'+(added.length===1?'':'s')+' added to Shopping List.');
+  }
+  function renderShopping(){
+    const root=$('shoppingItems');if(!root)return;
+    const items=shoppingItems(),done=items.filter(x=>x.checked).length;
+    $('shoppingSummary').textContent=items.length?done+' of '+items.length+' purchased':'Your shopping list is empty.';
+    root.innerHTML=items.map((x,i)=>({x,i})).sort((a,b)=>Number(a.x.checked)-Number(b.x.checked)).map(({x,i})=>'<div class="shopping-row '+(x.checked?'shopping-done':'')+'"><label><input type="checkbox" data-shop-check="'+i+'" '+(x.checked?'checked':'')+'><span><strong>'+escapeHtml(x.name)+'</strong>'+(x.source?'<small>'+escapeHtml(x.source)+'</small>':'')+'</span></label><button type="button" class="shopping-remove" data-shop-remove="'+i+'" aria-label="Remove item">×</button></div>').join('')||'<p class="muted">Add groceries manually or send ingredients from a recipe.</p>';
+    root.querySelectorAll('[data-shop-check]').forEach(b=>b.onchange=()=>{items[Number(b.dataset.shopCheck)].checked=b.checked;saveShopping(items)});
+    root.querySelectorAll('[data-shop-remove]').forEach(b=>b.onclick=()=>{items.splice(Number(b.dataset.shopRemove),1);saveShopping(items)});
+    $('shoppingClear').disabled=!done;
+    $('shoppingCopy').disabled=!items.length;
+  }
+  $('shoppingForm')?.addEventListener('submit',e=>{e.preventDefault();const field=$('shoppingName');if(field.value.trim()){addShopping([field.value]);field.value='';field.focus()}});
+  $('shoppingClear')?.addEventListener('click',()=>saveShopping(shoppingItems().filter(x=>!x.checked)));
+  $('shoppingCopy')?.addEventListener('click',async()=>{const list=shoppingItems().filter(x=>!x.checked).map(x=>'• '+x.name).join('\n');if(!list){toast('All items are purchased.');return}try{await navigator.clipboard.writeText(list);toast('Shopping list copied.')}catch{window.prompt('Copy your shopping list:',list)}});
+
   function pantry(){try{return JSON.parse(localStorage.getItem(pantryKey())||'[]')}catch{return []}}
   function savePantry(items){try{localStorage.setItem(pantryKey(),JSON.stringify(items));renderKitchen();return true}catch{toast('Could not save kitchen inventory.');return false}}
   function ingredientWords(value){
@@ -272,7 +296,7 @@
     $('detail').innerHTML = `<div class="recipe-detail-top"><div><div class="eyebrow">${r.aiGenerated?"AI-GENERATED RECIPE":"FROM YOUR COOKBOOK"}</div><h1>${escapeHtml(r.title)}</h1></div></div><div class="recipe-actions" role="group" aria-label="Recipe actions"><button type="button" class="recipe-action favorite ${r.favorite ? 'is-saved' : ''}" id="favoriteBtn" aria-pressed="${!!r.favorite}" aria-label="${r.favorite ? 'Remove from favorites' : 'Add to favorites'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/></svg>${r.favorite ? 'Saved' : 'Favorite'}</button><button type="button" class="recipe-action" id="editBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L9 17l-4 1 1-4z"/></svg>Edit</button><button type="button" class="recipe-action" id="shareBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 12v8h14v-8"/></svg>Share</button><button type="button" class="recipe-action danger" id="deleteBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>Delete</button></div></div>
       <div class="recipe-photo-area"><button type="button" class="photo-target ${validPhoto(r.image)?'has-photo':'no-photo'}" id="addPhotoBtn" aria-label="${validPhoto(r.image)?'Change Photo':'Add Photo'}">${validPhoto(r.image)?`<img class="detail-photo" src="${escapeHtml(r.image)}" alt="${escapeHtml(r.title)}">`:'' }<span class="photo-overlay" id="photoOverlay">${validPhoto(r.image)?"Change Photo":"Add Photo"}</span></button><input type="file" id="recipePhotoInput" accept="image/*" hidden></div><dialog class="photo-dialog" id="photoDialog" aria-labelledby="photoDialogTitle"><div class="photo-dialog-inner"><div class="photo-grip" aria-hidden="true"></div><div class="photo-dialog-icon" aria-hidden="true">＋</div><h2 id="photoDialogTitle">${validPhoto(r.image)?"Change Photo":"Add Photo"}</h2><p>Choose a picture for your recipe.</p><button type="button" class="btn primary" id="chooseRecipePhoto">Choose photo</button><button type="button" class="btn ghost" id="cancelRecipePhoto">Cancel</button></div></dialog>
       <div class="stats"><div class="stat"><small>Prep time</small><b>${escapeHtml(formatDuration(r.prepTime))}</b></div><div class="stat"><small>Cook time</small><b>${escapeHtml(formatDuration(r.cookTime))}</b></div><div class="stat"><small>Servings</small>${baseServings ? `<div class="serving-controls"><button type="button" id="servingMinus" aria-label="Decrease servings" ${chosenServings<=1?'disabled':''}>−</button><b>${chosenServings}</b><button type="button" id="servingPlus" aria-label="Increase servings" ${chosenServings>=100?'disabled':''}>+</button></div>` : `<b>${escapeHtml(r.servings || '—')}</b>`}</div></div>
-      <div class="recipe-columns">      <div class="panel recipe-ingredients"><div class="ingredient-heading"><h2>Ingredients</h2><span class="pill" id="ingredientCount">${checked}/${total} checked</span></div><div class="progress"><span id="ingredientProgress" style="width:${total ? checked/total*100 : 0}%"></span></div><p class="muted small">Check off each ingredient as you gather or add it.</p><div id="ingredients">${(r.ingredients||[]).map((item,i)=>`<label class="ingredient ${item.checked?'checked':''}"><input type="checkbox" data-ingredient="${i}" ${item.checked?'checked':''}><span>${escapeHtml(scaleIngredient(item.name || item,multiplier))}</span></label>`).join('') || '<p class="muted small">No ingredients added.</p>'}</div><button class="btn ghost" id="resetIngredients" style="margin-top:12px;font-size:11px;padding:8px 11px">Reset checkboxes</button></div>
+      <div class="recipe-columns">      <div class="panel recipe-ingredients"><div class="ingredient-heading"><h2>Ingredients</h2><span class="pill" id="ingredientCount">${checked}/${total} checked</span></div><div class="progress"><span id="ingredientProgress" style="width:${total ? checked/total*100 : 0}%"></span></div><p class="muted small">Check off each ingredient as you gather or add it.</p><div id="ingredients">${(r.ingredients||[]).map((item,i)=>`<label class="ingredient ${item.checked?'checked':''}"><input type="checkbox" data-ingredient="${i}" ${item.checked?'checked':''}><span>${escapeHtml(scaleIngredient(item.name || item,multiplier))}</span></label>`).join('') || '<p class="muted small">No ingredients added.</p>'}</div><button type="button" class="btn ghost shopping-add-recipe" id="addShoppingRecipe">＋ Add to shopping list</button><button class="btn ghost" id="resetIngredients" style="margin-top:12px;font-size:11px;padding:8px 11px">Reset checkboxes</button></div>
       <div class="panel recipe-instructions"><h2>Instructions</h2>${(r.instructions||[]).map((step,i)=>`<div class="step"><div class="stepnum">${i+1}</div><div>${escapeHtml(step)}</div></div>`).join('') || '<p class="muted small">No instructions added.</p>'}</div>
 </div>
       ${r.sourceUrl ? `<p class="muted small">Original recipe: <a href="${escapeHtml(r.sourceUrl)}" target="_blank" rel="noopener noreferrer">View website ↗</a></p>` : ''}`;
@@ -282,6 +306,7 @@
       $('servingMinus').onclick=()=>{ if(chosenServings>1){servingChoices.set(id,chosenServings-1);showDetail(id);} };
       $('servingPlus').onclick=()=>{ if(chosenServings<100){servingChoices.set(id,chosenServings+1);showDetail(id);} };
     }
+    $('addShoppingRecipe').onclick=()=>addShopping((r.ingredients||[]).map(x=>scaleIngredient(x.name||x,multiplier)),r.title);
     $('shareBtn').onclick=()=>shareRecipe(r);
     $('editBtn').onclick=()=>editRecipe(r);
     if(longInstructions(r.instructions)){const b=document.createElement('button');b.type='button';b.className='btn ghost';b.textContent='✦ Simplify long steps';b.style.margin='12px 0';b.onclick=async()=>{b.disabled=true;b.textContent='Formatting…';await formatInstructions(r,true);b.disabled=false;b.textContent='✦ Simplify long steps'};$('detail').prepend(b);}
