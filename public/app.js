@@ -246,6 +246,22 @@
     return parts.join(' ') || '0 min';
   }
 
+
+  function shareRecipe(r){
+    const recipe={title:r.title,description:r.description||'',prepTime:r.prepTime||'',cookTime:r.cookTime||'',totalTime:r.totalTime||'',servings:r.servings||'',ingredients:(r.ingredients||[]).map(x=>x.name||x),instructions:r.instructions||[],aiGenerated:r.aiGenerated===true};
+    if(/^https?:\/\//i.test(r.sourceUrl||''))recipe.sourceUrl=r.sourceUrl;
+    const text=[recipe.title,recipe.servings?'Servings: '+recipe.servings:'',recipe.totalTime?'Time: '+recipe.totalTime:'','','Ingredients',...recipe.ingredients.map(x=>'• '+x),'','Instructions',...recipe.instructions.map((x,i)=>(i+1)+'. '+x)].join('\n');
+    const encoded=encodeURIComponent(JSON.stringify(recipe));
+    const url=encoded.length<=30000?location.origin+'/#sharedRecipe='+encoded:'';
+    const dialog=document.createElement('dialog');dialog.className='photo-dialog';dialog.setAttribute('aria-label','Share recipe');
+    dialog.innerHTML='<div class="photo-dialog-inner"><h2>Share recipe</h2><p>Send a copy of '+escapeHtml(r.title)+'. Private family stories, photos and checked ingredients are not included.</p><button class="btn primary" id="nativeRecipeShare">Share recipe</button><button class="btn ghost" id="copyRecipeLink" '+(!url?'disabled':'')+'>Copy recipe link</button><button class="btn ghost" id="copyRecipeText">Copy recipe text</button><p class="muted small" role="status" id="shareRecipeStatus">'+(!url?'This recipe is too long for a share link. Share or copy the text instead.':'Anyone with the link can read and import this recipe.')+'</p><button class="btn ghost" id="closeRecipeShare">Cancel</button></div>';
+    document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+    const copy=async value=>{try{await navigator.clipboard.writeText(value);$('shareRecipeStatus').textContent='Copied! Ready to send.'}catch{const field=document.createElement('textarea');field.className='field';field.value=value;field.readOnly=true;dialog.querySelector('.photo-dialog-inner').append(field);field.focus();field.select();$('shareRecipeStatus').textContent='Select and copy the text manually.'}};
+    $('copyRecipeLink').onclick=()=>copy(url);$('copyRecipeText').onclick=()=>copy(text);
+    $('nativeRecipeShare').onclick=async()=>{if(!navigator.share)return copy(url||text);try{await navigator.share(url?{title:recipe.title,text:'A recipe from Mama’s Cookbook: '+recipe.title,url}:{title:recipe.title,text});dialog.close()}catch(e){if(e.name!=='AbortError')$('shareRecipeStatus').textContent='Sharing unavailable. Use a copy option instead.'}};
+    $('closeRecipeShare').onclick=()=>dialog.close();
+  }
+
   function showDetail(id) {
     currentId = id; const r = recipes.find(x => x.id === id); if (!r) return;
     setPage('detail');
@@ -253,7 +269,7 @@
     const chosenServings=baseServings ? (servingChoices.get(id) || baseServings) : null;
     const multiplier=baseServings ? chosenServings/baseServings : 1;
     const checked = (r.ingredients || []).filter(x => x.checked).length, total = (r.ingredients || []).length;
-    $('detail').innerHTML = `<div class="recipe-detail-top"><div><div class="eyebrow">${r.aiGenerated?"AI-GENERATED RECIPE":"FROM YOUR COOKBOOK"}</div><h1>${escapeHtml(r.title)}</h1></div></div><div class="recipe-actions" role="group" aria-label="Recipe actions"><button type="button" class="recipe-action favorite ${r.favorite ? 'is-saved' : ''}" id="favoriteBtn" aria-pressed="${!!r.favorite}" aria-label="${r.favorite ? 'Remove from favorites' : 'Add to favorites'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/></svg>${r.favorite ? 'Saved' : 'Favorite'}</button><button type="button" class="recipe-action" id="editBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L9 17l-4 1 1-4z"/></svg>Edit</button><button type="button" class="recipe-action danger" id="deleteBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>Delete</button></div></div>
+    $('detail').innerHTML = `<div class="recipe-detail-top"><div><div class="eyebrow">${r.aiGenerated?"AI-GENERATED RECIPE":"FROM YOUR COOKBOOK"}</div><h1>${escapeHtml(r.title)}</h1></div></div><div class="recipe-actions" role="group" aria-label="Recipe actions"><button type="button" class="recipe-action favorite ${r.favorite ? 'is-saved' : ''}" id="favoriteBtn" aria-pressed="${!!r.favorite}" aria-label="${r.favorite ? 'Remove from favorites' : 'Add to favorites'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/></svg>${r.favorite ? 'Saved' : 'Favorite'}</button><button type="button" class="recipe-action" id="editBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L9 17l-4 1 1-4z"/></svg>Edit</button><button type="button" class="recipe-action" id="shareBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 12v8h14v-8"/></svg>Share</button><button type="button" class="recipe-action danger" id="deleteBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>Delete</button></div></div>
       <div class="recipe-photo-area"><button type="button" class="photo-target ${validPhoto(r.image)?'has-photo':'no-photo'}" id="addPhotoBtn" aria-label="${validPhoto(r.image)?'Change Photo':'Add Photo'}">${validPhoto(r.image)?`<img class="detail-photo" src="${escapeHtml(r.image)}" alt="${escapeHtml(r.title)}">`:'' }<span class="photo-overlay" id="photoOverlay">${validPhoto(r.image)?"Change Photo":"Add Photo"}</span></button><input type="file" id="recipePhotoInput" accept="image/*" hidden></div><dialog class="photo-dialog" id="photoDialog" aria-labelledby="photoDialogTitle"><div class="photo-dialog-inner"><div class="photo-grip" aria-hidden="true"></div><div class="photo-dialog-icon" aria-hidden="true">＋</div><h2 id="photoDialogTitle">${validPhoto(r.image)?"Change Photo":"Add Photo"}</h2><p>Choose a picture for your recipe.</p><button type="button" class="btn primary" id="chooseRecipePhoto">Choose photo</button><button type="button" class="btn ghost" id="cancelRecipePhoto">Cancel</button></div></dialog>
       <div class="stats"><div class="stat"><small>Prep time</small><b>${escapeHtml(formatDuration(r.prepTime))}</b></div><div class="stat"><small>Cook time</small><b>${escapeHtml(formatDuration(r.cookTime))}</b></div><div class="stat"><small>Servings</small>${baseServings ? `<div class="serving-controls"><button type="button" id="servingMinus" aria-label="Decrease servings" ${chosenServings<=1?'disabled':''}>−</button><b>${chosenServings}</b><button type="button" id="servingPlus" aria-label="Increase servings" ${chosenServings>=100?'disabled':''}>+</button></div>` : `<b>${escapeHtml(r.servings || '—')}</b>`}</div></div>
       <div class="recipe-columns">      <div class="panel recipe-ingredients"><div class="ingredient-heading"><h2>Ingredients</h2><span class="pill" id="ingredientCount">${checked}/${total} checked</span></div><div class="progress"><span id="ingredientProgress" style="width:${total ? checked/total*100 : 0}%"></span></div><p class="muted small">Check off each ingredient as you gather or add it.</p><div id="ingredients">${(r.ingredients||[]).map((item,i)=>`<label class="ingredient ${item.checked?'checked':''}"><input type="checkbox" data-ingredient="${i}" ${item.checked?'checked':''}><span>${escapeHtml(scaleIngredient(item.name || item,multiplier))}</span></label>`).join('') || '<p class="muted small">No ingredients added.</p>'}</div><button class="btn ghost" id="resetIngredients" style="margin-top:12px;font-size:11px;padding:8px 11px">Reset checkboxes</button></div>
@@ -266,6 +282,7 @@
       $('servingMinus').onclick=()=>{ if(chosenServings>1){servingChoices.set(id,chosenServings-1);showDetail(id);} };
       $('servingPlus').onclick=()=>{ if(chosenServings<100){servingChoices.set(id,chosenServings+1);showDetail(id);} };
     }
+    $('shareBtn').onclick=()=>shareRecipe(r);
     $('editBtn').onclick=()=>editRecipe(r);
     const photoDialog=$('photoDialog');
     $('addPhotoBtn').onclick=()=>{if(!photoDialog.open)photoDialog.showModal();};
@@ -414,7 +431,10 @@
       if (sharedRecipeHash.length > 30000) throw new Error('Shared recipe is too large.');
       const imported = JSON.parse(decodeURIComponent(sharedRecipeHash));
       if (!imported || !Array.isArray(imported.ingredients) || !Array.isArray(imported.instructions) || !imported.ingredients.length || !imported.instructions.length) throw new Error('Shared recipe is incomplete.');
-      if (confirm('Save "' + String(imported.title || 'Shared recipe').slice(0, 100) + '" to My Recipes?')) saveRecipe(imported);
+      const clean=x=>typeof x==='string'?x.slice(0,3000):'';
+      const safe={title:clean(imported.title),description:clean(imported.description),prepTime:clean(imported.prepTime),cookTime:clean(imported.cookTime),totalTime:clean(imported.totalTime),servings:clean(imported.servings),ingredients:imported.ingredients.slice(0,100).map(clean).filter(Boolean),instructions:imported.instructions.slice(0,100).map(clean).filter(Boolean),sourceUrl:/^https?:\/\//i.test(imported.sourceUrl||'')?clean(imported.sourceUrl):'',aiGenerated:imported.aiGenerated===true};
+      if(!safe.ingredients.length||!safe.instructions.length)throw Error('Shared recipe is incomplete.');
+      if (confirm('Save "' + String(safe.title || 'Shared recipe').slice(0, 100) + '" to My Recipes?')) saveRecipe(safe);
     } catch (error) { toast('Could not read shared recipe: ' + error.message); setPage('import'); }
   }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('/sw.js').catch(console.warn);
