@@ -284,6 +284,7 @@
     }
     $('shareBtn').onclick=()=>shareRecipe(r);
     $('editBtn').onclick=()=>editRecipe(r);
+    if(longInstructions(r.instructions)){const b=document.createElement('button');b.type='button';b.className='btn ghost';b.textContent='✦ Simplify long steps';b.style.margin='12px 0';b.onclick=async()=>{b.disabled=true;b.textContent='Formatting…';await formatInstructions(r,true);b.disabled=false;b.textContent='✦ Simplify long steps'};$('detail').prepend(b);}
     const photoDialog=$('photoDialog');
     $('addPhotoBtn').onclick=()=>{if(!photoDialog.open)photoDialog.showModal();};
     $('cancelRecipePhoto').onclick=()=>photoDialog.close();
@@ -324,9 +325,28 @@
     $('ingredients').querySelectorAll('[data-ingredient]').forEach(input => input.addEventListener('change', () => { r.ingredients[Number(input.dataset.ingredient)].checked = input.checked; input.closest('label').classList.toggle('checked', input.checked); updateProgress(); persist(); }));
     $('resetIngredients').onclick = () => { r.ingredients.forEach(x => x.checked = false); persist(); showDetail(id); };
   }
+
+  const longInstructions=steps=>steps.some(x=>typeof x==='string'&&x.length>420);
+  async function formatInstructions(r,interactive=false){
+    const original=r.instructions.slice(), account=user?.id||'guest';
+    if(!longInstructions(original))return;
+    if(interactive&&!confirm('Send long cooking instructions to Google Gemini to split them into shorter steps?'))return;
+    try{
+      const response=await fetch('/api/format-steps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({steps:original})});
+      const data=await response.json();if(!response.ok)throw Error(data.error||'Formatting unavailable.');
+      if(account!==(user?.id||'guest')||!recipes.includes(r)||JSON.stringify(r.instructions)!==JSON.stringify(original))return;
+      if(!Array.isArray(data.steps)||data.steps.length<=original.length){if(interactive)toast('No suitable split found. Original instructions retained.');return}
+      const normalize=x=>x.join('').replace(/\s/g,'');
+      if(data.steps.some(x=>typeof x!=='string')||normalize(data.steps)!==normalize(original))throw Error('Original instructions retained to prevent changes.');
+      await commitEdit(r,{instructions:data.steps});
+      if(page==='detail'&&currentId===r.id&&!$('editRecipeForm')&&!$('legacyForm'))showDetail(r.id);
+    }catch(e){if(interactive)toast(e.message)}
+  }
+
   function saveRecipe(recipe) {
     const r = { id: uid(), title: decodeEntities(recipe.title || 'Untitled recipe'), description: decodeEntities(recipe.description || ''), prepTime: recipe.prepTime || '', cookTime: recipe.cookTime || '', totalTime: recipe.totalTime || '', servings: recipe.servings || '', image: recipe.image || '', ingredients: (recipe.ingredients || []).map(x => ({name: decodeEntities(typeof x === 'string' ? x : x.name), checked: false})), instructions: (recipe.instructions || []).map(decodeEntities), sourceUrl: recipe.sourceUrl || '', favorite: false, aiGenerated: recipe.aiGenerated === true, createdAt: new Date().toISOString() };
     recipes.unshift(r); currentId = r.id; persist(); setPage('recipes'); toast('Saved to My Recipes!');
+    if(longInstructions(r.instructions)&&confirm('This recipe has long instructions. Use Google Gemini to split them into shorter steps?'))formatInstructions(r);
   }
   $('addMain').onclick = $('emptyAdd').onclick = () => setPage('import');
   $('accountBtn').onclick = () => { $('authModal').classList.remove('hidden'); $('authStatus').textContent = supabase ? (user ? `Signed in as ${user.email}` : 'Sign in or create an account to enable cloud sync.') : 'Cloud sync needs Supabase project settings. See the setup guide.'; };
