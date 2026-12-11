@@ -316,7 +316,7 @@
     $('addShoppingRecipe').onclick=()=>addShopping((r.ingredients||[]).map(x=>scaleIngredient(x.name||x,multiplier)),r.title);
     $('shareBtn').onclick=()=>shareRecipe(r);
     $('editBtn').onclick=()=>editRecipe(r);
-    if(longInstructions(r.instructions)){const b=document.createElement('button');b.type='button';b.className='btn ghost';b.textContent='✦ Simplify long steps';b.style.margin='12px 0';b.onclick=async()=>{b.disabled=true;b.textContent='Formatting…';await formatInstructions(r,true);b.disabled=false;b.textContent='✦ Simplify long steps'};$('detail').prepend(b);}
+    if(longInstructions(r.instructions)){if(!formattingRecipes.has(r))queueMicrotask(()=>formatInstructions(r));const b=document.createElement('button');b.type='button';b.className='btn ghost';b.textContent='✦ Simplify long steps';b.style.margin='12px 0';b.onclick=async()=>{b.disabled=true;b.textContent='Formatting…';await formatInstructions(r,true);b.disabled=false;b.textContent='✦ Simplify long steps'};$('detail').prepend(b);}
     const photoDialog=$('photoDialog');
     $('addPhotoBtn').onclick=()=>{if(!photoDialog.open)photoDialog.showModal();};
     $('cancelRecipePhoto').onclick=()=>photoDialog.close();
@@ -359,19 +359,41 @@
   }
 
   const longInstructions=steps=>steps.some(x=>typeof x==='string'&&x.length>420);
+  function splitLongSteps(steps){
+    return steps.flatMap(step=>{
+      if(typeof step!=='string'||step.length<=420)return [step];
+      const parts=step.split(/(?<=[.!?])\s+(?=[A-Z])|(?<=[.!?])(?=[A-Z][a-z])/).filter(Boolean);
+      if(parts.length<2)return [step];
+      const result=[];let chunk='';
+      for(const part of parts){
+        if(chunk&&chunk.length+1+part.length>220){result.push(chunk);chunk=''}
+        chunk+=(chunk?' ':'')+part;
+      }
+      if(chunk)result.push(chunk);
+      return result;
+    });
+  }
+  const formattingRecipes=new WeakSet();
   async function formatInstructions(r,interactive=false){
     const original=r.instructions.slice(), account=user?.id||'guest';
-    if(!longInstructions(original))return;
+    if(!longInstructions(original)||formattingRecipes.has(r))return;
+    formattingRecipes.add(r);
+    const normalize=x=>x.join('').replace(/\s/g,'');
     try{
-      const response=await fetch('/api/format-steps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({steps:original})});
-      const data=await response.json();if(!response.ok)throw Error(data.error||'Formatting unavailable.');
+      let steps=splitLongSteps(original);
+      if(longInstructions(steps)){
+        try{
+          const response=await fetch('/api/format-steps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({steps})});
+          const data=await response.json();
+          if(response.ok&&Array.isArray(data.steps)&&data.steps.every(x=>typeof x==='string')&&data.steps.length>steps.length&&normalize(data.steps)===normalize(original))steps=data.steps;
+        }catch(e){console.warn('AI step formatting unavailable',e)}
+      }
       if(account!==(user?.id||'guest')||!recipes.includes(r)||JSON.stringify(r.instructions)!==JSON.stringify(original))return;
-      if(!Array.isArray(data.steps)||data.steps.length<=original.length){if(interactive)toast('No suitable split found. Original instructions retained.');return}
-      const normalize=x=>x.join('').replace(/\s/g,'');
-      if(data.steps.some(x=>typeof x!=='string')||normalize(data.steps)!==normalize(original))throw Error('Original instructions retained to prevent changes.');
-      await commitEdit(r,{instructions:data.steps});
+      if(steps.length<=original.length||normalize(steps)!==normalize(original)){if(interactive)toast('No suitable split found. Original instructions retained.');return}
+      await commitEdit(r,{instructions:steps});
       if(page==='detail'&&currentId===r.id&&!$('editRecipeForm')&&!$('legacyForm'))showDetail(r.id);
     }catch(e){if(interactive)toast(e.message)}
+    finally{formattingRecipes.delete(r)}
   }
 
   function saveRecipe(recipe) {
