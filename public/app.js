@@ -158,9 +158,11 @@
     root.querySelectorAll('[data-shop-check]').forEach(b=>b.onchange=()=>{items[Number(b.dataset.shopCheck)].checked=b.checked;saveShopping(items)});
     root.querySelectorAll('[data-shop-remove]').forEach(b=>b.onclick=()=>{items.splice(Number(b.dataset.shopRemove),1);saveShopping(items)});
     $('shoppingClear').disabled=!done;
+    $('shoppingClearAll').disabled=!items.length;
     $('shoppingCopy').disabled=!items.length;
   }
   $('shoppingForm')?.addEventListener('submit',e=>{e.preventDefault();const field=$('shoppingName');if(field.value.trim()){addShopping([field.value]);field.value='';field.focus()}});
+  $('shoppingClearAll')?.addEventListener('click',()=>{if(shoppingItems().length&&confirm('Clear your entire shopping list? This removes all items, including those not yet purchased.')){if(saveShopping([]))toast('Shopping list cleared.')}});
   $('shoppingClear')?.addEventListener('click',()=>saveShopping(shoppingItems().filter(x=>!x.checked)));
   $('shoppingCopy')?.addEventListener('click',async()=>{const list=shoppingItems().filter(x=>!x.checked).map(x=>'• '+x.name).join('\n');if(!list){toast('All items are purchased.');return}try{await navigator.clipboard.writeText(list);toast('Shopping list copied.')}catch{window.prompt('Copy your shopping list:',list)}});
 
