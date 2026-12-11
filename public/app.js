@@ -150,12 +150,16 @@
     if(!added.length){toast('No ingredients to add.');return}
     if(saveShopping(items.concat(added)))toast(added.length+' item'+(added.length===1?'':'s')+' added to Shopping List.');
   }
+  function compareShopping(a,b){
+    const as=String(a.store||'').trim(),bs=String(b.store||'').trim();
+    return Number(!!a.checked)-Number(!!b.checked)||Number(!as)-Number(!bs)||as.localeCompare(bs,'en',{sensitivity:'base'});
+  }
   function renderShopping(){
     const root=$('shoppingItems');if(!root)return;
     const items=shoppingItems(),done=items.filter(x=>x.checked).length;
     $('shoppingSummary').textContent=items.length?done+' of '+items.length+' purchased':'Your shopping list is empty.';
-    root.innerHTML=items.map((x,i)=>({x,i})).sort((a,b)=>Number(a.x.checked)-Number(b.x.checked)).map(({x,i})=>'<div class="shopping-row '+(x.checked?'shopping-done':'')+'"><label><input type="checkbox" data-shop-check="'+i+'" '+(x.checked?'checked':'')+'><span><strong>'+escapeHtml(x.name)+'</strong>'+(x.source?'<small>'+escapeHtml(x.source)+'</small>':'')+'</span></label><input class="shopping-store" type="text" maxlength="100" data-shop-store="'+i+'" aria-label="Store for '+escapeHtml(x.name)+'" placeholder="Add store" value="'+escapeHtml(x.store||'')+'"><button type="button" class="shopping-remove" data-shop-remove="'+i+'" aria-label="Remove item">×</button></div>').join('')||'<p class="muted">Add groceries manually or send ingredients from a recipe.</p>';
-    root.querySelectorAll('[data-shop-store]').forEach(b=>b.oninput=()=>{const i=Number(b.dataset.shopStore);items[i].store=b.value.slice(0,100);try{localStorage.setItem(shoppingKey(),JSON.stringify(items))}catch{toast('Could not save store.')}});
+    root.innerHTML=items.map((x,i)=>({x,i})).sort((a,b)=>compareShopping(a.x,b.x)).map(({x,i})=>'<div class="shopping-row '+(x.checked?'shopping-done':'')+'"><label><input type="checkbox" data-shop-check="'+i+'" '+(x.checked?'checked':'')+'><span><strong>'+escapeHtml(x.name)+'</strong>'+(x.source?'<small>'+escapeHtml(x.source)+'</small>':'')+'</span></label><input class="shopping-store" type="text" maxlength="100" data-shop-store="'+i+'" aria-label="Store for '+escapeHtml(x.name)+'" placeholder="Add store" value="'+escapeHtml(x.store||'')+'"><button type="button" class="shopping-remove" data-shop-remove="'+i+'" aria-label="Remove item">×</button></div>').join('')||'<p class="muted">Add groceries manually or send ingredients from a recipe.</p>';
+    root.querySelectorAll('[data-shop-store]').forEach(b=>{b.onchange=()=>{const i=Number(b.dataset.shopStore);items[i].store=b.value.slice(0,100);saveShopping(items)});
     root.querySelectorAll('[data-shop-check]').forEach(b=>b.onchange=()=>{items[Number(b.dataset.shopCheck)].checked=b.checked;saveShopping(items)});
     root.querySelectorAll('[data-shop-remove]').forEach(b=>b.onclick=()=>{items.splice(Number(b.dataset.shopRemove),1);saveShopping(items)});
     $('shoppingClear').disabled=!done;
@@ -165,7 +169,7 @@
   $('shoppingForm')?.addEventListener('submit',e=>{e.preventDefault();const field=$('shoppingName');if(field.value.trim()){addShopping([field.value],'',$('shoppingStore').value);field.value='';field.focus()}});
   $('shoppingClearAll')?.addEventListener('click',()=>{if(shoppingItems().length&&confirm('Clear your entire shopping list? This removes all items, including those not yet purchased.')){if(saveShopping([]))toast('Shopping list cleared.')}});
   $('shoppingClear')?.addEventListener('click',()=>saveShopping(shoppingItems().filter(x=>!x.checked)));
-  $('shoppingCopy')?.addEventListener('click',async()=>{const list=shoppingItems().filter(x=>!x.checked).map(x=>'• '+x.name+(x.store?' — '+x.store.trim():'' )).join('\n');if(!list){toast('All items are purchased.');return}try{await navigator.clipboard.writeText(list);toast('Shopping list copied.')}catch{window.prompt('Copy your shopping list:',list)}});
+  $('shoppingCopy')?.addEventListener('click',async()=>{const list=shoppingItems().filter(x=>!x.checked).sort(compareShopping).map(x=>'• '+x.name+(x.store?' — '+x.store.trim():'' )).join('\n');if(!list){toast('All items are purchased.');return}try{await navigator.clipboard.writeText(list);toast('Shopping list copied.')}catch{window.prompt('Copy your shopping list:',list)}});
 
   function pantry(){try{return JSON.parse(localStorage.getItem(pantryKey())||'[]')}catch{return []}}
   function savePantry(items){try{localStorage.setItem(pantryKey(),JSON.stringify(items));renderKitchen();return true}catch{toast('Could not save kitchen inventory.');return false}}
